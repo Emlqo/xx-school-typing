@@ -3223,8 +3223,9 @@ export default function App() {
     );
   }
 
-  if (view === 'studentClassRanking' && studentProfile) {
-    return <StudentClassRankingView key={studentHomeCacheKey} className={studentProfile.className} onBack={handleBackToLogin} />;
+  if (view === 'studentClassRanking' && studentProfile && studentHomeCacheKey) {
+    const rankingCacheKey = `${studentHomeCacheKey}:ranking:${studentProfile.classId}`;
+    return <StudentClassRankingView key={rankingCacheKey} cacheKey={rankingCacheKey} className={studentProfile.className} onBack={handleBackToLogin} />;
   }
 
   if (view === 'hallOfFame' && studentProfile) {

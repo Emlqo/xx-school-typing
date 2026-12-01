@@ -1,27 +1,29 @@
 import { useEffect, useState } from 'react';
 import { getStudentClassRanking } from '../../services/studentSecurityApi.js';
+import { getCachedStudentDirectory } from '../../services/studentDirectoryCache.js';
 import { safeToLocaleNumber } from '../../utils/format.js';
 
+const RANKING_CACHE_AGE_MS = 60 * 1000;
 const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short',
 });
 const modes = { ko: '한글', en: '영어', mixed: '한글·영어 혼합' };
 
-export default function StudentClassRankingView({ className, onBack }) {
+export default function StudentClassRankingView({ cacheKey, className, onBack }) {
   const [status, setStatus] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
-    getStudentClassRanking(controller.signal)
+    let active = true;
+    getCachedStudentDirectory(cacheKey, getStudentClassRanking, { maxAge: RANKING_CACHE_AGE_MS, persist: true })
       .then(({ ranking }) => {
-        if (!controller.signal.aborted) setStatus({ ranking });
+        if (active) setStatus({ ranking });
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setStatus({ error });
+        if (active) setStatus({ error });
       });
-    return () => controller.abort();
-  }, [attempt]);
+    return () => { active = false; };
+  }, [attempt, cacheKey]);
 
   const ranking = status?.ranking;
   const ownResult = ranking?.rows.find((row) => row.isMe);
