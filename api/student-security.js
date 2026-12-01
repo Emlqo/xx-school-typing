@@ -1095,6 +1095,50 @@ async function getFinishedClassScoreboard(uid, body) {
   });
 }
 
+async function getStudentClassRanking(uid) {
+  const verified = await getVerifiedStudentSession(uid);
+  const classId = verified?.student.classId;
+  if (!classId) throw new ApiError(403, 'api/permission-denied', '학생 PIN 로그인이 필요합니다.');
+
+  const recentRooms = publicCollection(PATHS.rooms)
+    .where('classId', '==', classId)
+    .where('entryType', '==', 'class')
+    .where('status', '==', 'playing')
+    .where('mode', 'in', ['ko', 'en', 'mixed'])
+    .where('expiresAt', '<=', Date.now() - CLASS_SCOREBOARD_SETTLE_MS)
+    .orderBy('expiresAt', 'desc')
+    .limit(1);
+
+  // Try the newest room first. Only look farther back when the archive is missing or empty.
+  let room;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { docs } = await (room ? recentRooms.startAfter(room) : recentRooms).get();
+    [room] = docs;
+    if (!room) break;
+
+    const summary = await publicCollection(PATHS.classScoreboards).doc(room.id).get();
+    if (!summary.exists) continue;
+    const { scores } = summary.data();
+    if (!Array.isArray(scores)) continue;
+
+    const rows = selectLeaderboardScores(scores)
+      .filter((score) => score.entryType === 'class' && score.studentId && !score.screenExitDetected)
+      .map((score, index) => ({
+        rank: index + 1,
+        name: score.nickname || '학생',
+        score: score.score,
+        cpm: score.cpm,
+        isMe: score.studentId === verified.studentId,
+      }));
+    if (rows.length === 0) continue;
+
+    const roomData = room.data();
+    return { ranking: { endsAt: getClassScoreboardEnd(roomData), mode: roomData.mode, rows } };
+  }
+
+  return { ranking: null };
+}
+
 function updateFinishedClassScoreboard(transaction, snapshot, scoreId, score) {
   if (!snapshot?.exists) return;
   const rows = snapshot.data().scores;
@@ -2455,6 +2499,7 @@ const actions = {
   equipStudentCosmetic,
   finalizeStudentReward,
   getFinishedClassScoreboard,
+  getStudentClassRanking,
   finalizeFinishedClassRankRewards,
   removeClassRoomScoreboard,
   recordPracticeCompletion,
@@ -2498,7 +2543,7 @@ export default async function handler(request, response) {
     const action = requireString(body.action, 'action', 50);
     const actionHandler = actions[action];
     if (!actionHandler) throw new ApiError(404, 'api/not-found', '지원하지 않는 보안 작업입니다.');
-    if (['createTypeforgeEntry', 'getStudentHome', 'getTypeforgeProfileGear', 'verifyTypeforgePracticeGear', 'getFinishedClassScoreboard'].includes(action)) response.setHeader('Cache-Control', 'no-store');
+    if (['createTypeforgeEntry', 'getStudentHome', 'getTypeforgeProfileGear', 'verifyTypeforgePracticeGear', 'getFinishedClassScoreboard', 'getStudentClassRanking'].includes(action)) response.setHeader('Cache-Control', 'no-store');
     const data = action === 'createTypeforgeEntry'
       ? await actionHandler(decodedToken, body)
       : await actionHandler(decodedToken.uid, body);

@@ -114,6 +114,7 @@ import ResultView from './components/views/ResultView.jsx';
 import StudentLobbyView from './components/views/StudentLobbyView.jsx';
 import StudentLoginView from './components/views/StudentLoginView.jsx';
 import StudentHallOfFameView from './components/views/StudentHallOfFameView.jsx';
+import StudentClassRankingView from './components/views/StudentClassRankingView.jsx';
 import AssessmentView from './components/views/AssessmentView.jsx';
 import StudentRoomEntryView from './components/views/StudentRoomEntryView.jsx';
 import TeacherDashboardView from './components/views/TeacherDashboardView.jsx';
@@ -3222,6 +3223,10 @@ export default function App() {
     );
   }
 
+  if (view === 'studentClassRanking' && studentProfile) {
+    return <StudentClassRankingView key={studentHomeCacheKey} className={studentProfile.className} onBack={handleBackToLogin} />;
+  }
+
   if (view === 'hallOfFame' && studentProfile) {
     return (
       <StudentHallOfFameView
@@ -3439,6 +3444,10 @@ export default function App() {
           openPracticeSelection();
         }}
         onGuestClick={() => setView('studentLobby')}
+        onClassRankingClick={() => {
+          setStudentHomePanel('');
+          setView('studentClassRanking');
+        }}
         onHallOfFameClick={() => setView('hallOfFame')}
         onDuelClick={() => {
           if (!duelEnabled || duelAvailabilityLoading) {

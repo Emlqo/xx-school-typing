@@ -109,6 +109,7 @@
 .student-home__footer button { min-height: 2.7rem; padding-inline: .35rem; color: #34586d; font-size: .8rem; font-weight: 800; text-align: left; }
 .student-home__links button:hover:not(:disabled),
 .student-home__footer button:hover { color: #075d55; text-decoration: underline; }
+.student-home__links .student-home__ranking-link { color: #086058; background: #e1f2ee; border-radius: .55rem; padding-inline: .65rem; }
 .student-home__links button:disabled { color: #667988; }
 .student-home__footer { justify-content: space-between; background: #edf7fc; border-radius: .75rem; padding-inline: .65rem; }
 .student-home button:focus-visible,

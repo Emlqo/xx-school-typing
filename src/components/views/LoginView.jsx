@@ -91,6 +91,7 @@ export default function LoginView({
   onStudentClick = () => {},
   onPracticeClick = () => {},
   onGuestClick = () => {},
+  onClassRankingClick = () => {},
   onHallOfFameClick = () => {},
   onDuelClick = () => {},
   duelEnabled = true,
@@ -202,6 +203,7 @@ export default function LoginView({
         </section>
 
         <nav className="student-home__links" aria-label="경기와 기록">
+          <button type="button" className="student-home__ranking-link" onClick={onClassRankingClick}>우리 반 랭킹</button>
           <button type="button" onClick={onDuelClick} disabled={!duelEnabled || duelAvailabilityLoading}>
             {duelAvailabilityLoading ? '결투 확인 중…' : duelEnabled ? '1:1 결투 신청' : '결투 일시 중지'}
           </button>
