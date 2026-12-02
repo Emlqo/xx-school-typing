@@ -297,7 +297,7 @@ export default function HallOfFamePanel({
           />
           <RankingList
             title="원소 암기왕 TOP 10"
-            description="순서 없이 많이 맞히기 · 정답 개수순, 완주 동점은 시간순, 미완주 동점은 이름순"
+            description="순서대로·순서 없이 모두 집계 · 정답 개수순, 완주 동점은 시간순, 미완주 동점은 이름순"
             items={data.elementMemoryKing}
             valueLabel="개"
           />

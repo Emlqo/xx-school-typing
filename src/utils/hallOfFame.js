@@ -300,15 +300,23 @@ export function calculateElementMemoryKing(monthlyScores = []) {
     || a.nickname.localeCompare(b.nickname, 'ko') || a.studentId.localeCompare(b.studentId);
   for (const record of monthlyScores) {
     if (record.entryType !== 'class' || !record.classId || !record.studentId || record.gameType !== 'subway'
-      || record.memorySubject !== 'elements' || record.subwayPractice !== 'recall' || record.screenExitDetected
-      || record.excludedFromHallOfFame || record.roomDeleted || !['completed', 'timeout'].includes(record.subwayStatus)
-      || !Array.isArray(record.subwayAnswers)) continue;
+      || record.memorySubject !== 'elements' || !['recall', 'memory'].includes(record.subwayPractice) || record.screenExitDetected
+      || record.excludedFromHallOfFame || record.roomDeleted || !['completed', 'timeout'].includes(record.subwayStatus)) continue;
     const items = elementRange({ fromNumber: record.elementFromNumber, toNumber: record.elementToNumber });
-    if (!items.length || record.subwayAnswers.some(name => !items.some(item => item.name === name))) continue;
-    const count = new Set(record.subwayAnswers).size;
-    if (!count) continue;
-    const completed = count === items.length, elapsed = Number(record.subwayElapsedMs);
-    if (completed && (record.subwayStatus !== 'completed' || !Number.isFinite(elapsed) || elapsed <= 0)) continue;
+    if (!items.length) continue;
+
+    // The ordered game saves validated progress, while free recall also saves the individual names.
+    let count = Number(record.subwayProgress);
+    if (record.subwayPractice === 'recall') {
+      const possibleAnswers = new Set(items.map(item => item.name));
+      if (!Array.isArray(record.subwayAnswers) || record.subwayAnswers.some(name => !possibleAnswers.has(name))) continue;
+      count = new Set(record.subwayAnswers).size;
+    }
+    if (!Number.isSafeInteger(count) || count < 1 || count > items.length) continue;
+
+    const completed = record.subwayStatus === 'completed';
+    const elapsed = Number(record.subwayElapsedMs);
+    if (completed !== (count === items.length) || (completed && (!Number.isFinite(elapsed) || elapsed <= 0))) continue;
     const item = { classId: String(record.classId), className: record.className || '', studentId: String(record.studentId), nickname: String(record.nickname || ''), value: count,
       memoryCompleted: completed, memoryElapsedMs: completed ? elapsed : 0, memoryTotal: items.length,
       elementFromNumber: Number(record.elementFromNumber), elementToNumber: Number(record.elementToNumber), achievedAt: getScoreCreatedMillis(record) };

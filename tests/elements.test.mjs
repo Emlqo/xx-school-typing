@@ -55,7 +55,7 @@ test('only Korean names in range pass, ordered and free recall use the same vali
   for (const answers of [['H'], ['1 수소'], ['수소', '수소'], ['철']]) assert.equal(validSubwayAnswers(names, answers, 'recall'), false);
 });
 test('monthly element ranking is isolated, best game wins, complete ties use time and partial ties use names', () => {
-  const scores = [record('가', 15, { subwayElapsedMs: 999999 }), record('나', 15, { subwayElapsedMs: 1 }), record('늦음', 20, { subwayElapsedMs: 80000 }), record('빠름', 20), record('빠름', 2), record('무효', 20, { screenExitDetected: true }), record('순서', 20, { subwayPractice: 'memory' }), record('삭제', 20, { roomDeleted: true }), record('게스트', 20, { entryType: 'guest' })];
+  const scores = [record('가', 15, { subwayElapsedMs: 999999 }), record('나', 15, { subwayElapsedMs: 1 }), record('늦음', 20, { subwayElapsedMs: 80000 }), record('빠름', 20), record('빠름', 2), record('무효', 20, { screenExitDetected: true }), record('진행 수 없음', 20, { subwayPractice: 'memory' }), record('삭제', 20, { roomDeleted: true }), record('게스트', 20, { entryType: 'guest' })];
   assert.deepEqual(calculateElementMemoryKing(scores).map(e => e.studentId), ['빠름', '늦음', '가', '나']);
   const hall = calculateHallOfFame(scores);
   assert.deepEqual(hall.memoryKing, []);
@@ -66,6 +66,28 @@ test('monthly element ranking is isolated, best game wins, complete ties use tim
   assert.equal(new Set(HALL_OF_FAME_TITLE_ID_LIST).size, HALL_OF_FAME_TITLE_ID_LIST.length);
   assert.deepEqual(calculateElementMemoryKing([record('subway', 20, { memorySubject: 'subway', subwayAnswers: LINE_4.slice(0, 20) })]), []);
 });
+test('monthly element rankings include ordered games saved without the answer list', () => {
+  const ordered = (name, progress, extra = {}) => {
+    const item = record(name, progress, { subwayPractice: 'memory', subwayProgress: progress, ...extra });
+    delete item.subwayAnswers;
+    return item;
+  };
+  const scores = [
+    ordered('완주', 20, { subwayElapsedMs: 51000, subwayPenaltyMs: 3000 }),
+    record('순서 자유', 20, { subwayElapsedMs: 49000 }),
+    ordered('부분 성공', 13), ordered('부분 성공', 9),
+    ordered('기록 없음', 0), ordered('범위 초과', 21),
+    ordered('미제출', 10, { subwayStatus: 'running' }),
+    ordered('완주 불일치', 17, { subwayStatus: 'completed' }),
+    ordered('종료 후 전부 입력', 20, { subwayStatus: 'timeout' }),
+    ordered('삭제됨', 20, { excludedFromHallOfFame: true }),
+  ];
+  assert.deepEqual(calculateElementMemoryKing(scores).map(item => [item.studentId, item.value, item.memoryElapsedMs]), [
+    ['순서 자유', 20, 49000], ['완주', 20, 51000], ['부분 성공', 13, 0],
+  ]);
+  assert.deepEqual(calculateHallOfFame(scores).memoryKing, []);
+});
+
 test('teacher game ranking uses progress/time and appends disqualified students', () => {
   const rows = [record('나', 10, { subwayProgress: 10 }), record('가', 10, { subwayProgress: 10 }), record('끝', 20, { subwayProgress: 20 }), record('중단', 20, { subwayProgress: 20, screenExitDetected: true })];
   assert.deepEqual(rankElementResults(rows, true).map(e => e.studentId), ['끝', '가', '나', '중단']);
