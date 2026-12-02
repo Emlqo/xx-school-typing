@@ -266,19 +266,3 @@ test('returning home reuses student-scoped data and an explicit refresh coalesce
   assert.equal(await getCachedStudentDirectory(key, load, options), 5);
   clearStudentDirectoryCache();
 });
-
-test('teacher archives ended element scores with memory fields and no typing rank rewards', async () => {
-  const f = fixture();
-  Object.assign(f.docs.get('rooms/room'), { mode: 'subway', subway: { subject: 'elements', practice: 'memory', fromNumber: 11, toNumber: 30 } });
-  Object.assign(f.docs.get('scores/score-0'), { gameType: 'subway', subwayStatus: 'completed', subwayProgress: 20, subwayElapsedMs: 22510, subwayPenaltyMs: 3000 });
-  const result = await f.loadScoreboard();
-  assert.deepEqual(
-    ['gameType', 'subwayStatus', 'subwayProgress', 'subwayElapsedMs', 'subwayPenaltyMs'].map(key => result.scores[0][key]),
-    ['subway', 'completed', 20, 22510, 3000],
-  );
-  f.reads.length = 0;
-  assert.equal((await f.loadScoreboard()).scores[0].subwayProgress, 20);
-  assert.deepEqual(f.reads, ['scoreboards/room']);
-  await assert.rejects(f.rankRewards(), { code: 'api/failed-precondition' });
-  assert.deepEqual(f.writes, ['scoreboards/room']);
-});

@@ -4,8 +4,6 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { CLASS_SCOREBOARD_SETTLE_MS, getClassScoreboardEnd, selectLeaderboardScores } from '../src/utils/classScoreboard.js';
 
-import { rankElementResults } from '../src/utils/memoryGame.js';
-
 const source = readFileSync(new URL('../api/student-security.js', import.meta.url), 'utf8');
 const extract = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
 const now = 1796090400000;
@@ -49,7 +47,6 @@ function fixture() {
           if (op === 'in') return value.includes(data[key]);
           if (op === '<=') return data[key] <= value;
           assert.equal(op, '==');
-          if (key === 'subway.subject') return data.subway?.subject === value;
           return data[key] === value;
         })).sort(([, a], [, b]) => b.expiresAt - a.expiresAt).slice(0, limit);
       reads.push(...(found.length ? found.map(([path]) => path) : ['rooms/(empty)']));
@@ -61,7 +58,7 @@ function fixture() {
     Date: { now: () => now },
     PATHS: { rooms: 'rooms', classScoreboards: 'scoreboards', studentSessions: 'sessions', classStudents: 'students' },
     publicCollection: collection, toMillis: Number,
-    CLASS_SCOREBOARD_SETTLE_MS, getClassScoreboardEnd, selectLeaderboardScores, rankElementResults,
+    CLASS_SCOREBOARD_SETTLE_MS, getClassScoreboardEnd, selectLeaderboardScores,
   };
   runInNewContext([
     extract('async function getActiveStudent(', 'async function requireOpenClassRoom('),
@@ -123,34 +120,4 @@ test('ranking returns no result when none has been archived and denies unsigned 
   f.records.get('students/one').classId = 'b';
   await assert.rejects(f.rank(), { status: 403 });
   assert.deepEqual(f.reads, ['sessions/user', 'students/one']);
-});
-
-test('element ranking uses the newest own-class archive and matches the teacher order with four reads', async () => {
-  const f = fixture();
-  const config = { subject: 'elements', fromNumber: 1, toNumber: 40, practice: 'recall' };
-  const makeRoom = (extra) => ({ mode: 'subway', subway: config, ...extra });
-  const results = [
-    score('one', '내 기록', 0, { subwayProgress: 40, subwayStatus: 'completed', subwayElapsedMs: 24500 }),
-    score('two', '빠른 완주', 0, { subwayProgress: 40, subwayStatus: 'completed', subwayElapsedMs: 22000 }),
-    score('three', '부분 정답', 0, { subwayProgress: 18, subwayStatus: 'timeout', subwayAnswers: ['수소'] }),
-    score('four', '화면 이탈', 0, { subwayProgress: 40, subwayStatus: 'completed', subwayElapsedMs: 13000, screenExitDetected: true }),
-    score('three', '빈 재입장', 0, { subwayProgress: 0, updatedAt: now - 400 }),
-  ];
-  f.addRoom('typing', { expiresAt: now - 16000 }, [score('one', '타자', 1500)]);
-  f.addRoom('other', makeRoom({ classId: 'b', expiresAt: now - 14000 }), results);
-  f.addRoom('rail', { mode: 'subway', subway: { subject: 'subway' }, expiresAt: now - 15000 }, results);
-  f.addRoom('live', makeRoom({ expiresAt: now + 5000 }), results);
-  f.addRoom('mine', makeRoom(), results);
-
-  const { ranking } = await f.rank('user', { mode: 'elements', roomId: 'other', classId: 'b' });
-  assert.equal(ranking.mode, 'elements');
-  assert.equal(ranking.practice, 'recall');
-  assert.equal(ranking.fromNumber, 1);
-  assert.equal(ranking.toNumber, 40);
-  assert.deepEqual(Array.from(ranking.rows, row => [row.rank, row.name, row.correct, row.elapsedMs, row.isMe]), [
-    [1, '빠른 완주', 40, 22000, false], [2, '내 기록', 40, 24500, true], [3, '부분 정답', 18, null, false],
-  ]);
-  assert.deepEqual(Object.keys(ranking.rows[2]), ['rank', 'name', 'correct', 'elapsedMs', 'isMe']);
-  assert.deepEqual(f.reads, ['sessions/user', 'students/one', 'rooms/mine', 'scoreboards/mine']);
-  assert.deepEqual(f.writes, []);
 });

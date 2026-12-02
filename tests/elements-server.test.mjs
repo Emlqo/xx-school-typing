@@ -6,18 +6,17 @@ import { subwayMillis, subwayHintPenalty, validSubwayAnswers } from '../src/util
 
 const source = readFileSync(new URL('../api/student-security.js', import.meta.url), 'utf8');
 const implementation = source.slice(source.indexOf('async function submitSubwayRun('), source.indexOf('\nconst actions =', source.indexOf('async function submitSubwayRun(')));
-function fixture({ practice = 'memory', patch = {}, roomPatch = {}, summary = false } = {}) {
+function fixture({ practice = 'memory', patch = {}, roomPatch = {} } = {}) {
   const now = Date.now();
   const room = { mode: 'subway', status: 'playing', duration: 120, startedAt: now - 20000, expiresAt: now + 115000, subway: { subject: 'elements', fromNumber: 1, toNumber: 3, practice, previewSeconds: 15 }, ...roomPatch };
   const score = { roomId: 'r', userId: 'u', subwayProgress: 0, ...patch };
-  const writes = [], reads = [], archived = [];
-  const tx = { get: async ref => { reads.push(ref); return { ref, exists: ref === 'scoreboards/r' ? summary : true, id: ref.split('/').at(-1), data: () => ref === 'scores/s' ? score : room }; }, update: (ref, data) => writes.push({ ref, data }) };
+  const writes = [], reads = [];
+  const tx = { get: async ref => { reads.push(ref); return { exists: true, id: ref.split('/').at(-1), data: () => ref === 'scores/s' ? score : room }; }, update: (ref, data) => writes.push({ ref, data }) };
   class ApiError extends Error { constructor(status, code, message) { super(message); this.code = code; this.status = status; } }
-  const context = { requireString: v => v, publicCollection: p => ({ doc: id => `${p}/${id}` }), PATHS: { scores: 'scores', rooms: 'rooms', classScoreboards: 'scoreboards' }, database: () => ({ runTransaction: fn => fn(tx) }), ApiError,
+  const context = { requireString: v => v, publicCollection: p => ({ doc: id => `${p}/${id}` }), PATHS: { scores: 'scores', rooms: 'rooms' }, database: () => ({ runTransaction: fn => fn(tx) }), ApiError,
     memoryAnswers, memoryStart, isElementRoom, isValidElementConfig, validSubwayAnswers, subwayMillis, subwayHintPenalty,
-    CLASS_SCOREBOARD_SETTLE_MS: 10000, updateFinishedClassScoreboard: (_tx, snapshot, id, row) => archived.push({ ref: snapshot.ref, id, row }),
     safeScore: (id, data) => ({ id, ...data }), FieldValue: { serverTimestamp: () => 'server' }, Timestamp: { now: () => Date.now() } };
-  return { run: new Function(...Object.keys(context), `${implementation}; return submitSubwayRun;`)(...Object.values(context)), room, writes, reads, archived };
+  return { run: new Function(...Object.keys(context), `${implementation}; return submitSubwayRun;`)(...Object.values(context)), room, writes, reads };
 }
 test('element result is validated on server and records range, subject and server-timed hint penalty with two reads', async () => {
   const f = fixture();
@@ -70,14 +69,4 @@ test('server validates and stores full 118-element and later partial ranges with
     assert.equal(f.reads.length, 2);
     assert.equal(f.writes.length, 1);
   }
-});
-
-test('an element timeout that arrives after archiving refreshes the same class document', async () => {
-  const f = fixture({ practice: 'recall', roomPatch: { entryType: 'class', expiresAt: Date.now() - 15000 }, summary: true });
-  const result = await f.run('u', { scoreId: 's', answers: ['수소'] });
-  assert.equal(result.score.subwayStatus, 'timeout');
-  assert.equal(result.score.subwayProgress, 1);
-  assert.deepEqual(f.reads, ['scores/s', 'rooms/r', 'scoreboards/r']);
-  assert.equal(f.archived[0].row.subwayProgress, 1);
-  assert.equal(f.archived[0].row.subwayStatus, 'timeout');
 });

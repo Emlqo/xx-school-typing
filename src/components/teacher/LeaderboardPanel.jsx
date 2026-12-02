@@ -132,7 +132,7 @@ export default function LeaderboardPanel({
   finishedScoreboard = null,
 }) {
   const selectedRoom = rooms.find(room => room.id === viewingRoomId);
-  if (selectedRoom?.mode === 'subway') return <SubwayLeaderboard room={selectedRoom} students={students} records={leaderboardScores} currentTime={currentTime} startRoomGame={startRoomGame} requestScoreSync={requestScoreSync} onAllowReentry={onAllowReentry} reentryPendingIds={reentryPendingIds} finishedScoreboard={finishedScoreboard} />;
+  if (selectedRoom?.mode === 'subway') return <SubwayLeaderboard room={selectedRoom} students={students} records={leaderboardScores} currentTime={currentTime} startRoomGame={startRoomGame} requestScoreSync={requestScoreSync} onAllowReentry={onAllowReentry} reentryPendingIds={reentryPendingIds} />;
 
   const scores = [
     ...leaderboardScores.filter(score => !score.screenExitDetected),
