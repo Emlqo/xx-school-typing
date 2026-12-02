@@ -3,7 +3,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, GrpcStatus, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { calculateAssessmentResult, createAssessmentSubmissionId } from '../src/utils/assessments.js';
 import { subwayMillis, subwayHintPenalty, validSubwayAnswers } from '../src/utils/subway.js';
-import { isElementRoom, isValidElementConfig, memoryAnswers, memoryStart } from '../src/utils/memoryGame.js';
+import { isElementRoom, isValidElementConfig, memoryAnswers, memoryStart, rankElementResults } from '../src/utils/memoryGame.js';
 import { REWARD_RULES } from '../src/constants/rewards.js';
 import { calculateRankRewards } from '../src/utils/rewards.js';
 import { CLASS_SCOREBOARD_SETTLE_MS, getClassScoreboardEnd, selectLeaderboardScores } from '../src/utils/classScoreboard.js';
@@ -1054,6 +1054,14 @@ function classScoreboardRow(id, score, updatedAt = toMillis(score.updatedAt)) {
     cpm: Number(score.cpm || 0),
     correctChars: Number(score.correctChars || 0),
     quizCorrectCount: Number(score.quizCorrectCount || 0),
+    ...(score.gameType === 'subway' ? {
+      gameType: score.gameType,
+      subwayProgress: Number(score.subwayProgress || 0),
+      subwayStatus: score.subwayStatus || '',
+      subwayElapsedMs: score.subwayElapsedMs ?? null,
+      subwayPenaltyMs: Number(score.subwayPenaltyMs || 0),
+      ...(Array.isArray(score.subwayAnswers) ? { subwayAnswers: score.subwayAnswers } : {}),
+    } : {}),
     createdAt: toMillis(score.createdAt),
     updatedAt,
   };
@@ -1095,17 +1103,20 @@ async function getFinishedClassScoreboard(uid, body) {
   });
 }
 
-async function getStudentClassRanking(uid) {
+async function getStudentClassRanking(uid, body = {}) {
+  const elements = body.mode === 'elements';
   const verified = await getVerifiedStudentSession(uid);
   const classId = verified?.student.classId;
   if (!classId) throw new ApiError(403, 'api/permission-denied', '학생 PIN 로그인이 필요합니다.');
 
-  const recentRooms = publicCollection(PATHS.rooms)
+  const classRooms = publicCollection(PATHS.rooms)
     .where('classId', '==', classId)
     .where('entryType', '==', 'class')
-    .where('status', '==', 'playing')
-    .where('mode', 'in', ['ko', 'en', 'mixed'])
-    .where('expiresAt', '<=', Date.now() - CLASS_SCOREBOARD_SETTLE_MS)
+    .where('status', '==', 'playing');
+  const gameRooms = elements
+    ? classRooms.where('mode', '==', 'subway').where('subway.subject', '==', 'elements')
+    : classRooms.where('mode', 'in', ['ko', 'en', 'mixed']);
+  const recentRooms = gameRooms.where('expiresAt', '<=', Date.now() - CLASS_SCOREBOARD_SETTLE_MS)
     .orderBy('expiresAt', 'desc')
     .limit(1);
 
@@ -1121,19 +1132,32 @@ async function getStudentClassRanking(uid) {
     const { scores } = summary.data();
     if (!Array.isArray(scores)) continue;
 
-    const rows = selectLeaderboardScores(scores)
-      .filter((score) => score.entryType === 'class' && score.studentId && !score.screenExitDetected)
-      .map((score, index) => ({
-        rank: index + 1,
-        name: score.nickname || '학생',
-        score: score.score,
-        cpm: score.cpm,
-        isMe: score.studentId === verified.studentId,
-      }));
-    if (rows.length === 0) continue;
+    const eligible = selectLeaderboardScores(scores)
+      .filter((score) => score.entryType === 'class' && score.studentId && !score.screenExitDetected);
+    if (eligible.length === 0) continue;
 
     const roomData = room.data();
-    return { ranking: { endsAt: getClassScoreboardEnd(roomData), mode: roomData.mode, rows } };
+    const endsAt = getClassScoreboardEnd(roomData);
+    if (elements) {
+      const { fromNumber, toNumber, practice } = roomData.subway;
+      const rows = rankElementResults(eligible, practice === 'recall').map((score) => ({
+        rank: score.subwayRank,
+        name: score.nickname || '학생',
+        correct: Number(score.subwayProgress || 0),
+        elapsedMs: score.subwayStatus === 'completed' ? score.subwayElapsedMs ?? null : null,
+        isMe: score.studentId === verified.studentId,
+      }));
+      return { ranking: { endsAt, mode: 'elements', fromNumber, toNumber, practice, rows } };
+    }
+
+    const rows = eligible.map((score, index) => ({
+      rank: index + 1,
+      name: score.nickname || '학생',
+      score: score.score,
+      cpm: score.cpm,
+      isMe: score.studentId === verified.studentId,
+    }));
+    return { ranking: { endsAt, mode: roomData.mode, rows } };
   }
 
   return { ranking: null };
@@ -1158,6 +1182,7 @@ async function finalizeFinishedClassRankRewards(uid, body) {
     const [roomSnapshot, summarySnapshot] = await Promise.all([transaction.get(roomRef), transaction.get(summaryRef)]);
     if (!roomSnapshot.exists) throw new ApiError(404, 'api/not-found', '경기 방을 찾을 수 없습니다.');
     const room = roomSnapshot.data();
+    if (room.mode === 'subway') throw new ApiError(400, 'api/failed-precondition', '타자 경기 순위에만 보상을 지급할 수 있습니다.');
     assertClassScoreboardReady(room);
     if (room.rewardFinalized || room.rewardFinalizing) {
       throw new ApiError(409, 'api/already-exists', '이미 순위 보상을 지급했거나 처리 중입니다.');
@@ -2469,8 +2494,14 @@ async function submitSubwayRun(uid, body) {
       ...(completed ? { subwayElapsedMs: Math.floor((now - start) / 10) * 10 + penalty, subwayFinishedAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     };
+    // Element results that arrive after the archive is available update the same document.
+    const summary = room.entryType === 'class' && isElementRoom(room) && now >= subwayMillis(room.expiresAt) + CLASS_SCOREBOARD_SETTLE_MS
+      ? await transaction.get(publicCollection(PATHS.classScoreboards).doc(data.roomId))
+      : null;
+    const updated = { ...data, ...updates, updatedAt: Timestamp.now() };
     transaction.update(scoreRef, updates);
-    result = safeScore(snapshot.id, { ...data, ...updates, updatedAt: Timestamp.now() });
+    if (summary?.exists) updateFinishedClassScoreboard(transaction, summary, scoreId, updated);
+    result = safeScore(snapshot.id, updated);
   });
   return { score: result };
 }

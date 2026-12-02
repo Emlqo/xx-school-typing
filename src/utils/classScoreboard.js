@@ -1,3 +1,5 @@
+import { isElementRoom } from './memoryGame.js';
+
 export const CLASS_SCOREBOARD_SETTLE_MS = 10000;
 
 export function getScoreboardTime(value) {
@@ -8,14 +10,14 @@ export function getScoreboardTime(value) {
 }
 
 export function getClassScoreboardEnd(room) {
-  if (room?.entryType !== 'class' || room.mode === 'subway' || room.status !== 'playing') return 0;
+  if (room?.entryType !== 'class' || room.status !== 'playing' || (room.mode === 'subway' && !isElementRoom(room))) return 0;
   return getScoreboardTime(room.expiresAt);
 }
 
 export function selectLeaderboardScores(scores, preferProgress = true) {
   const latestByStudent = new Map();
   const hasProgress = (record) => Number(record?.score || 0) !== 0
-    || Number(record?.correctChars || 0) > 0 || Number(record?.quizCorrectCount || 0) > 0;
+    || Number(record?.correctChars || 0) > 0 || Number(record?.quizCorrectCount || 0) > 0 || Number(record?.subwayProgress || 0) > 0;
   const updatedAt = (record) => getScoreboardTime(record?.updatedAt) || getScoreboardTime(record?.createdAt);
 
   for (const record of scores) {

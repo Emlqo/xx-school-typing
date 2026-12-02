@@ -1,7 +1,7 @@
 import { formatRaceTime, rankSubwayResults, subwayMillis, subwayProgressSummary } from '../../utils/subway.js';
 import { isElementRoom, memoryAnswers, memoryRoomLabel, rankElementResults } from '../../utils/memoryGame.js';
 
-export default function SubwayLeaderboard({ room, records, students = [], currentTime, startRoomGame, requestScoreSync, onAllowReentry = () => {}, reentryPendingIds = [] }) {
+export default function SubwayLeaderboard({ room, records, students = [], currentTime, startRoomGame, requestScoreSync, onAllowReentry = () => {}, reentryPendingIds = [], finishedScoreboard = null }) {
   const recall = room.subway?.practice === 'recall';
   const elements = isElementRoom(room);
   const ranked = elements ? rankElementResults(records, recall) : rankSubwayResults(records, room.subway?.practice);
@@ -13,8 +13,11 @@ export default function SubwayLeaderboard({ room, records, students = [], curren
   const expired = subwayMillis(room.expiresAt) > 0 && currentTime >= subwayMillis(room.expiresAt);
   return <section className="glass-box col-span-1 rounded-3xl p-6 lg:col-span-2">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><span className="text-xs font-black text-sky-600">{elements ? 'ELEMENT LAB' : 'LINE 04'}</span><h2 className="text-2xl font-black text-gray-800">{elements ? '원소 암기 순위' : recall ? '역 이름 많이 맞히기 순위' : '지하철판 완주 순위'}</h2><p className="mt-1 font-bold text-sky-700">{elements ? memoryRoomLabel(room) : recall ? '4호선 전체 · 순서 자유' : `${room.subway?.from} → ${room.subway?.to}`} · {total}개 {elements ? '원소' : '정거장'}</p></div>
-      {room.status === 'waiting' ? <button className="rounded-lg bg-emerald-600 px-5 py-3 font-bold text-white" onClick={() => startRoomGame(room.id)}>{elements ? '암기 시작!' : '출발!'}</button> : <button className="rounded-lg bg-sky-600 px-5 py-3 font-bold text-white" onClick={() => requestScoreSync(room.id)}>진행 현황 가져오기</button>}
+      {finishedScoreboard ? <button type="button" className="rounded-lg bg-sky-600 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={finishedScoreboard.refresh} disabled={finishedScoreboard.loading}>결과 새로고침</button> : room.status === 'waiting' ? <button className="rounded-lg bg-emerald-600 px-5 py-3 font-bold text-white" onClick={() => startRoomGame(room.id)}>{elements ? '암기 시작!' : '출발!'}</button> : <button className="rounded-lg bg-sky-600 px-5 py-3 font-bold text-white" onClick={() => requestScoreSync(room.id)}>진행 현황 가져오기</button>}
     </div>
+    {finishedScoreboard?.loading && <p role="status" className="my-5 font-bold text-gray-600">최종 결과를 모으고 있어요.</p>}
+    {finishedScoreboard?.error && <p role="alert" className="my-5 font-bold text-rose-700">최종 결과를 불러오지 못했어요. 결과 새로고침을 눌러 주세요.</p>}
+    <div hidden={Boolean(finishedScoreboard && !finishedScoreboard.result)}>
     {room.entryType === 'class' && <section className="my-5 rounded-lg border border-amber-200 bg-white/90 p-4" aria-label="학급 입장 현황">
       <div className="mb-3 flex flex-wrap justify-between gap-2"><h3 className="font-black text-amber-700">미입장 학생</h3><strong className="text-sm text-gray-700">입장 {roster.length - missing.length} / {roster.length}명 · 미입장 {missing.length}명</strong></div>
       {roster.length === 0 ? <p className="text-sm text-gray-500">학생 명단이 없습니다. 명단 불러오기 상태를 확인해주세요.</p> : missing.length ? <div className="flex flex-wrap gap-2">{missing.map(student => <span key={student.id} className="rounded-full border border-amber-100 bg-amber-50 px-3 py-1.5 font-bold text-amber-800">{student.name}</span>)}</div> : <p className="rounded-lg bg-emerald-50 p-3 font-bold text-emerald-700">모든 학생이 입장했습니다.</p>}
@@ -40,5 +43,6 @@ export default function SubwayLeaderboard({ room, records, students = [], curren
     </tbody></table></div>
     {!ranked.length && <p className="py-8 text-center text-gray-500">아직 입장한 학생이 없습니다.</p>}
     <p className="mt-3 text-xs text-gray-500">진행 위치는 마지막으로 저장된 기록 기준입니다.</p>
+    </div>
   </section>;
 }
