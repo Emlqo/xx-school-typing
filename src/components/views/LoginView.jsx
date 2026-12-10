@@ -6,6 +6,7 @@ import StudentAssessmentBoard from '../common/StudentAssessmentBoard.jsx';
 import StudentHomeShopPanel from '../common/StudentHomeShopPanel.jsx';
 import TypeforgeProfileGear from '../common/TypeforgeProfileGear.jsx';
 import { formatAnnouncementDate, safeToLocaleNumber } from '../../utils/format.js';
+import { forgeOrigin } from '../../hooks/useTypeforgeEntry.js';
 import { REWARD_RULES } from '../../constants/rewards.js';
 import './StudentHome.css';
 
@@ -15,6 +16,13 @@ const PANELS = [
   { id: 'shop', label: '상점', icon: '◇' },
   { id: 'gear', label: '내 장비', icon: '▣' },
   { id: 'announcements', label: '공지 내역', icon: '▤' },
+];
+
+const GAME_LINKS = [
+  { id: 'forge', label: '타자공방', href: forgeOrigin + '/', icon: '⌨' },
+  { id: 'flick', label: '방과후 미니게임', href: 'https://after-school-flick.web.app/', icon: '◎' },
+  { id: 'arena', label: '스쿨아레나', href: 'https://last30-school-arena.onrender.com/', icon: '⚔' },
+  { id: 'survivors', label: '방과후 대소동', href: 'https://after-school-survivors.yangsoon.chatgpt.site/', icon: '⚡' },
 ];
 
 function examCountdown() {
@@ -211,6 +219,25 @@ export default function LoginView({
           <button type="button" onClick={onHallOfFameClick}>명예의 전당</button>
           <button type="button" onClick={onGuestClick}>게스트 입장</button>
         </nav>
+        {studentProfile && (
+          <nav className="student-home__games" aria-labelledby="student-game-links">
+            <div className="student-home__games-heading">
+              <h2 id="student-game-links">게임 바로가기</h2>
+              <span>새 탭에서 열려요</span>
+            </div>
+            <ul className="student-home__game-grid">
+              {GAME_LINKS.map(({ id, label, href, icon }) => (
+                <li key={id}>
+                  <a className="student-home__game-link" data-game={id} href={href} target="_blank" rel="noopener noreferrer">
+                    <span className="student-home__game-icon" aria-hidden="true">{icon}</span>
+                    <strong>{label}</strong>
+                    <span className="student-home__game-arrow" aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
         <footer className="student-home__footer">
           <button type="button" onClick={onTeacherClick}>교무실(관리자) 접속</button>
           <button type="button" onClick={onStudentLogout}>학생 로그아웃</button>
