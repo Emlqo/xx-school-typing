@@ -12,6 +12,7 @@ const teacherSections = [
   { id: 'growth', label: '성장 TOP 5', description: '학급별 실력 향상' },
   { id: 'duelLive', label: '결투 LIVE', description: '진행 경기 실시간 중계' },
   { id: 'duels', label: '결투 전적', description: '전체 학생 1:1 기록' },
+  { id: 'games', label: '게임 입장', description: '게임별 열기·닫기' },
 ];
 
 export default function TeacherHeader({

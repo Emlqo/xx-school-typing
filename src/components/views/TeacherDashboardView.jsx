@@ -8,6 +8,7 @@ import QuizManagementPanel from '../teacher/QuizManagementPanel.jsx';
 import RoomManagementPanel from '../teacher/RoomManagementPanel.jsx';
 import ShopPointManagementPanel from '../teacher/ShopPointManagementPanel.jsx';
 import StudentRosterPanel from '../teacher/StudentRosterPanel.jsx';
+import GameAvailabilityPanel from '../teacher/GameAvailabilityPanel.jsx';
 import TeacherHeader from '../teacher/TeacherHeader.jsx';
 import TeacherDuelHistoryPanel from '../teacher/TeacherDuelHistoryPanel.jsx';
 import TeacherDuelLivePanel from '../teacher/TeacherDuelLivePanel.jsx';
@@ -16,6 +17,9 @@ import TypingGrowthPanel from '../teacher/TypingGrowthPanel.jsx';
 
 export default function TeacherDashboardView({
   activeSection = 'overview',
+  closedGames = null,
+  gameAvailabilityError = null,
+  onGameAvailabilityChange,
   setActiveSection = () => {},
   getLeaderboard = () => [],
   currentTime = Date.now(),
@@ -388,6 +392,10 @@ export default function TeacherDashboardView({
             handleSaveWord={handleSaveWord}
             handleDeleteWord={handleDeleteWord}
           />
+        )}
+
+        {activeSection === 'games' && (
+          <GameAvailabilityPanel closedGames={closedGames} loadError={gameAvailabilityError} onChange={onGameAvailabilityChange} />
         )}
 
         {activeSection === 'duels' && (

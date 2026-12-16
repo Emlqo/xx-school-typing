@@ -127,6 +127,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: .5rem;
+  width: 100%;
   height: 100%;
   min-height: 3.55rem;
   padding: .6rem .68rem;
@@ -135,8 +136,13 @@
   background: #fff;
   color: #16334a;
   text-decoration: none;
+  text-align: start;
 }
-.student-home__game-link:hover { background: #e8f7f5; border-color: #78b8ae; }
+.student-home__game-link:not(:disabled):hover { background: #e8f7f5; border-color: #78b8ae; }
+.student-home__game-link:disabled { background: #edf4f7; color: #465f6e; cursor: not-allowed; }
+.student-home__game-link:disabled .student-home__game-icon { filter: grayscale(.72); }
+.student-home__game-label { display: grid; gap: .16rem; }
+.student-home__game-label small { color: #536977; font-size: .7rem; font-weight: 800; }
 .student-home__game-link strong { font-size: .87rem; font-weight: 850; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
 .student-home__game-icon { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: .55rem; background: #e0f3ee; color: #116354; font-size: 1rem; font-weight: 900; }
 .student-home__game-link[data-game="flick"] .student-home__game-icon { background: #dceef8; color: #1b5f80; }

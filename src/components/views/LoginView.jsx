@@ -6,7 +6,7 @@ import StudentAssessmentBoard from '../common/StudentAssessmentBoard.jsx';
 import StudentHomeShopPanel from '../common/StudentHomeShopPanel.jsx';
 import TypeforgeProfileGear from '../common/TypeforgeProfileGear.jsx';
 import { formatAnnouncementDate, safeToLocaleNumber } from '../../utils/format.js';
-import { forgeOrigin } from '../../hooks/useTypeforgeEntry.js';
+import { GAME_LINKS } from '../../constants/gameLinks.js';
 import { REWARD_RULES } from '../../constants/rewards.js';
 import './StudentHome.css';
 
@@ -16,14 +16,6 @@ const PANELS = [
   { id: 'shop', label: '상점', icon: '◇' },
   { id: 'gear', label: '내 장비', icon: '▣' },
   { id: 'announcements', label: '공지 내역', icon: '▤' },
-];
-
-const GAME_LINKS = [
-  { id: 'forge', label: '타자공방', href: forgeOrigin + '/', icon: '⌨' },
-  { id: 'flick', label: '방과후 미니게임', href: 'https://after-school-flick.web.app/', icon: '◎' },
-  { id: 'arena', label: '스쿨아레나', href: 'https://last30-school-arena.onrender.com/', icon: '⚔' },
-  { id: 'survivors', label: '방과후 대소동', href: 'https://after-school-survivors.yangsoon.chatgpt.site/', icon: '⚡' },
-  { id: 'brain', label: '두뇌 서바이벌', href: 'https://after-school-brain.web.app/', icon: '🧠' },
 ];
 
 function examCountdown() {
@@ -109,6 +101,8 @@ export default function LoginView({
   onStudentLogout = () => {},
   onTeacherClick = () => {},
   studentProfile = null,
+  closedGames = null,
+  gameAvailabilityError = null,
   studentHomeCacheKey = '',
   shopItems = [],
   shopLoading = false,
@@ -227,15 +221,24 @@ export default function LoginView({
               <span>새 탭에서 열려요</span>
             </div>
             <ul className="student-home__game-grid">
-              {GAME_LINKS.map(({ id, label, href, icon }) => (
-                <li key={id}>
-                  <a className="student-home__game-link" data-game={id} href={href} target="_blank" rel="noopener noreferrer">
-                    <span className="student-home__game-icon" aria-hidden="true">{icon}</span>
-                    <strong>{label}</strong>
-                    <span className="student-home__game-arrow" aria-hidden="true">↗</span>
-                  </a>
-                </li>
-              ))}
+              {GAME_LINKS.map(({ id, label, href, icon }) => {
+                const status = closedGames === null ? (gameAvailabilityError ? '확인 불가' : '확인 중') : closedGames[id] === true ? '닫힘' : '';
+                const content = <>
+                  <span className="student-home__game-icon" aria-hidden="true">{icon}</span>
+                  <span className="student-home__game-label"><strong>{label}</strong>{status && <small>{status}</small>}</span>
+                </>;
+                return (
+                  <li key={id}>
+                    {status ? (
+                      <button className="student-home__game-link" data-game={id} type="button" disabled>{content}</button>
+                    ) : (
+                      <a className="student-home__game-link" data-game={id} href={href} target="_blank" rel="noopener noreferrer">
+                        {content}<span className="student-home__game-arrow" aria-hidden="true">↗</span>
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </nav>
         )}

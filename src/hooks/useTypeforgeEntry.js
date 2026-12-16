@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { forgeOrigin } from '../constants/gameLinks.js';
 import { createTypeforgeEntry } from '../services/studentSecurityApi.js';
 
 const channelName = 'pw_typing_typeforge_entry';
-export const forgeOrigin = 'https://typeforge-classroom.web.app';
+export { forgeOrigin };
 
 function openChannel() {
   try { return new BroadcastChannel(channelName); } catch { return null; }

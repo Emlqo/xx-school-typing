@@ -606,6 +606,10 @@ async function createTypeforgeEntry(auth, body) {
   }
   const { profile, sessionExpiresAt, studentNumber } = await getStudentSession(uid);
   if (!profile?.classId) throw new ApiError(403, 'api/permission-denied', '학생으로 로그인한 뒤 다시 눌러 주세요.');
+  const settings = await publicCollection(PATHS.settings).doc('duel').get();
+  if (settings.data()?.closedGames?.forge === true) {
+    throw new ApiError(403, 'api/game-closed', '선생님이 타자공방 입장을 닫았어요.');
+  }
   const snapshot = await publicCollection(PATHS.classes).doc(profile.classId).get();
   const classroom = snapshot.data();
   const label = typeof classroom?.name === 'string'

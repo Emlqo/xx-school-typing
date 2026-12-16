@@ -9,12 +9,14 @@ import { getPublicCollection, getPublicDoc } from '../utils/firestoreRefs.js';
 export default function useDuelSettings({ user, enabled = true, includeUrgent = false }) {
   const [duelEnabled, setDuelEnabled] = useState(true);
   const [urgentAnnouncements, setUrgentAnnouncements] = useState([]);
+  const [closedGames, setClosedGames] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!enabled || !user || !db) {
       setDuelEnabled(true);
+      setClosedGames(null);
       setUrgentAnnouncements([]);
       setIsLoading(false);
       setError(null);
@@ -22,6 +24,7 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
     }
 
     setIsLoading(true);
+    setClosedGames(null);
     const settingsRef = getPublicDoc(db, APP_ID, FIRESTORE_PATHS.settings, 'duel');
     let active = true;
     let receivedSummary = false;
@@ -32,6 +35,8 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
       (snapshot) => {
         const settings = snapshot.data();
         setDuelEnabled(settings?.enabled !== false);
+        if (snapshot.metadata.fromCache) setClosedGames(null);
+        else if (!snapshot.metadata.hasPendingWrites) setClosedGames(settings?.closedGames ?? {});
         setIsLoading(false);
         setError(null);
         if (!includeUrgent) return;
@@ -61,6 +66,7 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
       (snapshotError) => {
         console.error(snapshotError);
         setDuelEnabled(false);
+        setClosedGames(null);
         setIsLoading(false);
         setError(snapshotError);
       },
@@ -72,5 +78,5 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
     };
   }, [enabled, includeUrgent, user]);
 
-  return { duelEnabled, isLoading, error, urgentAnnouncements };
+  return { duelEnabled, isLoading, error, urgentAnnouncements, closedGames };
 }

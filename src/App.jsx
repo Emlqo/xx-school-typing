@@ -420,12 +420,13 @@ export default function App() {
     isLoading: duelAvailabilityLoading,
     error: duelAvailabilityError,
     urgentAnnouncements,
+    closedGames,
   } = useDuelSettings({
     user: scopedUser,
     includeUrgent: view !== 'teacher' && Boolean(studentProfile?.id),
     enabled: firestoreReadsEnabled
       && Boolean(scopedUser)
-      && (view === 'teacher' ? teacherSection === 'duelLive' : Boolean(studentProfile)),
+      && (view === 'teacher' ? ['duelLive', 'games'].includes(teacherSection) : Boolean(studentProfile)),
   });
   const { duel: activeDuel } = useDuel({
     user: scopedUser,
@@ -2369,6 +2370,12 @@ export default function App() {
     }
   };
 
+  const handleGameAvailability = async (gameId, closed) => {
+    if (!requireTeacherAccess()) throw new Error('관리자로 로그인해 주세요.');
+    const settingsRef = getPublicDoc(db, APP_ID, FIRESTORE_PATHS.settings, 'duel');
+    await setDoc(settingsRef, { closedGames: { [gameId]: closed } }, { merge: true });
+  };
+
   const handleToggleDuelAvailability = async () => {
     if (!requireTeacherAccess() || teacherUpdatingDuelAvailability) return;
     setTeacherUpdatingDuelAvailability(true);
@@ -3246,6 +3253,9 @@ export default function App() {
     return (
       <TeacherDashboardView
         activeSection={teacherSection}
+        closedGames={closedGames}
+        gameAvailabilityError={duelAvailabilityError}
+        onGameAvailabilityChange={handleGameAvailability}
         authorizeGrowth={requireTeacherAccess}
         setActiveSection={setTeacherSection}
         getLeaderboard={getLeaderboard}
@@ -3433,6 +3443,8 @@ export default function App() {
         announcementError={announcementError}
         onRefreshAnnouncements={() => refreshAnnouncements()}
         urgentAnnouncements={urgentAnnouncements}
+        closedGames={closedGames}
+        gameAvailabilityError={duelAvailabilityError}
         showAnnouncementModal={showAnnouncementModal && !showingDuelInvite}
         setShowAnnouncementModal={setShowAnnouncementModal}
         onStudentClick={() => {
