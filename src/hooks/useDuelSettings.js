@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getDocs, onSnapshot, query, where } from 'firebase/firestore';
+import { GAME_LINKS, getGameLinks } from '../constants/gameLinks.js';
 import { APP_ID } from '../constants/gameRules.js';
 import { FIRESTORE_PATHS } from '../constants/firestorePaths.js';
 import { db } from '../services/firebaseClient.js';
@@ -10,6 +11,7 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
   const [duelEnabled, setDuelEnabled] = useState(true);
   const [urgentAnnouncements, setUrgentAnnouncements] = useState([]);
   const [closedGames, setClosedGames] = useState(null);
+  const [gameLinks, setGameLinks] = useState(GAME_LINKS);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -17,6 +19,7 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
     if (!enabled || !user || !db) {
       setDuelEnabled(true);
       setClosedGames(null);
+      setGameLinks(GAME_LINKS);
       setUrgentAnnouncements([]);
       setIsLoading(false);
       setError(null);
@@ -36,7 +39,10 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
         const settings = snapshot.data();
         setDuelEnabled(settings?.enabled !== false);
         if (snapshot.metadata.fromCache) setClosedGames(null);
-        else if (!snapshot.metadata.hasPendingWrites) setClosedGames(settings?.closedGames ?? {});
+        else if (!snapshot.metadata.hasPendingWrites) {
+          setClosedGames(settings?.closedGames ?? {});
+          setGameLinks(getGameLinks(settings?.customGameLinks));
+        }
         setIsLoading(false);
         setError(null);
         if (!includeUrgent) return;
@@ -78,5 +84,5 @@ export default function useDuelSettings({ user, enabled = true, includeUrgent = 
     };
   }, [enabled, includeUrgent, user]);
 
-  return { duelEnabled, isLoading, error, urgentAnnouncements, closedGames };
+  return { duelEnabled, isLoading, error, urgentAnnouncements, closedGames, gameLinks };
 }

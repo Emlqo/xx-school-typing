@@ -90,6 +90,7 @@ import useDuel from './hooks/useDuel.js';
 import useDuelChallenge from './hooks/useDuelChallenge.js';
 import useDuelScores from './hooks/useDuelScores.js';
 import useDuelSettings from './hooks/useDuelSettings.js';
+import { validateGameLink } from './constants/gameLinks.js';
 import useMonthlyScores from './hooks/useMonthlyScores.js';
 import useOpenClassRooms from './hooks/useOpenClassRooms.js';
 import useQuizzes from './hooks/useQuizzes.js';
@@ -421,6 +422,7 @@ export default function App() {
     error: duelAvailabilityError,
     urgentAnnouncements,
     closedGames,
+    gameLinks,
   } = useDuelSettings({
     user: scopedUser,
     includeUrgent: view !== 'teacher' && Boolean(studentProfile?.id),
@@ -2370,6 +2372,20 @@ export default function App() {
     }
   };
 
+  const handleAddGameLink = async (draft) => {
+    if (!requireTeacherAccess()) throw new Error('관리자로 로그인해 주세요.');
+    const game = validateGameLink(draft);
+    const id = 'game-' + crypto.randomUUID();
+    const settingsRef = getPublicDoc(db, APP_ID, FIRESTORE_PATHS.settings, 'duel');
+    try {
+      await setDoc(settingsRef, {
+        customGameLinks: { [id]: { ...game, createdAt: serverTimestamp() } },
+      }, { merge: true });
+    } catch {
+      throw new Error('게임을 추가하지 못했어요. 다시 시도해 주세요.');
+    }
+  };
+
   const handleGameAvailability = async (gameId, closed) => {
     if (!requireTeacherAccess()) throw new Error('관리자로 로그인해 주세요.');
     const settingsRef = getPublicDoc(db, APP_ID, FIRESTORE_PATHS.settings, 'duel');
@@ -3254,7 +3270,9 @@ export default function App() {
       <TeacherDashboardView
         activeSection={teacherSection}
         closedGames={closedGames}
+        gameLinks={gameLinks}
         gameAvailabilityError={duelAvailabilityError}
+        onAddGameLink={handleAddGameLink}
         onGameAvailabilityChange={handleGameAvailability}
         authorizeGrowth={requireTeacherAccess}
         setActiveSection={setTeacherSection}
@@ -3444,6 +3462,7 @@ export default function App() {
         onRefreshAnnouncements={() => refreshAnnouncements()}
         urgentAnnouncements={urgentAnnouncements}
         closedGames={closedGames}
+        gameLinks={gameLinks}
         gameAvailabilityError={duelAvailabilityError}
         showAnnouncementModal={showAnnouncementModal && !showingDuelInvite}
         setShowAnnouncementModal={setShowAnnouncementModal}

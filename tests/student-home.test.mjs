@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { GAME_ICON_OPTIONS, GAME_LINKS, getGameLinks, validateGameLink } from '../src/constants/gameLinks.js';
 
 const source = readFileSync(new URL('../api/student-security.js', import.meta.url), 'utf8');
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
@@ -172,4 +173,26 @@ test('optional content uses tab storage across reloads and is erased when its st
     if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
     else delete globalThis.sessionStorage;
   }
+});
+
+test('student shortcuts retain built-in games and display saved custom games in creation order', () => {
+  assert.deepEqual(getGameLinks(), GAME_LINKS);
+  assert.equal(new Set(GAME_ICON_OPTIONS.map(option => option.id)).size, 12);
+  const id = number => 'game-00000000-0000-4000-8000-00000000000' + number;
+  const draft = { label: '  타자 퍼즐  ', href: '  https://puzzle.example  ', iconKey: 'puzzle' };
+  const valid = validateGameLink(draft);
+  assert.deepEqual(valid, { label: '타자 퍼즐', href: 'https://puzzle.example/', iconKey: 'puzzle' });
+  for (const href of ['javascript:alert(1)', 'http://puzzle.example', '//puzzle.example', 'https://someone@puzzle.example']) {
+    assert.throws(() => validateGameLink({ ...draft, href }));
+  }
+  const links = getGameLinks({
+    [id(1)]: { ...valid, label: '두 번째', createdAt: 2000 },
+    [id(2)]: { ...valid, label: '첫 번째', createdAt: { toMillis: () => 1000 } },
+    [id(3)]: { ...valid, href: 'data:text/html,invalid' },
+    [id(4)]: { ...valid, iconKey: 'invalid' },
+    [id(5)]: null,
+    forge: valid,
+  });
+  assert.deepEqual(links.slice(0, GAME_LINKS.length), GAME_LINKS);
+  assert.deepEqual(links.slice(GAME_LINKS.length).map(({ label, icon }) => [label, icon]), [['첫 번째', '🧩'], ['두 번째', '🧩']]);
 });

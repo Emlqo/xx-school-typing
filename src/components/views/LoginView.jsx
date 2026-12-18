@@ -102,6 +102,7 @@ export default function LoginView({
   onTeacherClick = () => {},
   studentProfile = null,
   closedGames = null,
+  gameLinks = GAME_LINKS,
   gameAvailabilityError = null,
   studentHomeCacheKey = '',
   shopItems = [],
@@ -221,7 +222,7 @@ export default function LoginView({
               <span>새 탭에서 열려요</span>
             </div>
             <ul className="student-home__game-grid">
-              {GAME_LINKS.map(({ id, label, href, icon }) => {
+              {gameLinks.map(({ id, label, href, icon }) => {
                 const status = closedGames === null ? (gameAvailabilityError ? '확인 불가' : '확인 중') : closedGames[id] === true ? '닫힘' : '';
                 const content = <>
                   <span className="student-home__game-icon" aria-hidden="true">{icon}</span>

@@ -18,6 +18,8 @@ import TypingGrowthPanel from '../teacher/TypingGrowthPanel.jsx';
 export default function TeacherDashboardView({
   activeSection = 'overview',
   closedGames = null,
+  gameLinks,
+  onAddGameLink,
   gameAvailabilityError = null,
   onGameAvailabilityChange,
   setActiveSection = () => {},
@@ -395,7 +397,7 @@ export default function TeacherDashboardView({
         )}
 
         {activeSection === 'games' && (
-          <GameAvailabilityPanel closedGames={closedGames} loadError={gameAvailabilityError} onChange={onGameAvailabilityChange} />
+          <GameAvailabilityPanel closedGames={closedGames} gameLinks={gameLinks} loadError={gameAvailabilityError} onAdd={onAddGameLink} onChange={onGameAvailabilityChange} />
         )}
 
         {activeSection === 'duels' && (
